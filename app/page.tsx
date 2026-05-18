@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_BASE = "https://sohinim-brain-age-estimation.hf.space";
+const API_BASE = "https://sohinim-hf-brain-age.hf.space";
 
 const VIEW_LABELS: Record<string, string> = { axial: "Axial (Z)", coronal: "Coronal (Y)", sagittal: "Sagittal (X)" };
 const CLASS_COLORS: Record<string, string> = { "Ages 3-5": "#f472b6", "Ages 7-12": "#60a5fa", "Adult": "#34d399" };
