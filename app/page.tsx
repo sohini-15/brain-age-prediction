@@ -2,14 +2,44 @@
 
 import { useState, useEffect } from "react";
 
-const API_BASE = "https://sohinim-hf-brain-age.hf.space";
-// For local dev:
-// const API_BASE = "http://localhost:8000";
+const API_BASE = "https://sohinim-brain-age-estimation.hf.space";
 
-const VIEW_LABELS = { axial: "Axial (Z)", coronal: "Coronal (Y)", sagittal: "Sagittal (X)" };
-const CLASS_COLORS = { "Ages 3-5": "#f472b6", "Ages 7-12": "#60a5fa", "Adult": "#34d399" };
+const VIEW_LABELS: Record<string, string> = { axial: "Axial (Z)", coronal: "Coronal (Y)", sagittal: "Sagittal (X)" };
+const CLASS_COLORS: Record<string, string> = { "Ages 3-5": "#f472b6", "Ages 7-12": "#60a5fa", "Adult": "#34d399" };
 
-function ConfidenceBar({ label, value, color }) {
+interface SampleListItem {
+  index: number;
+  subject_id: string;
+  true_age_group: string;
+  predicted_age_group: string;
+  confidence: number[];
+  confidence_labels: string[];
+  correct: boolean;
+}
+
+interface SampleDetail extends SampleListItem {
+  slices: {
+    axial: string;
+    coronal: string;
+    sagittal: string;
+  };
+}
+
+interface Summary {
+  architecture: string;
+  num_parameters: number;
+  dataset_size: number;
+  test_accuracy: number;
+  best_val_accuracy: number;
+  class_accuracy: Record<string, number>;
+  demo_accuracy: number;
+  demo_correct: number;
+  demo_total: number;
+  views: string[];
+  aggregation: string;
+}
+
+function ConfidenceBar({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div style={{ marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
@@ -26,7 +56,7 @@ function ConfidenceBar({ label, value, color }) {
   );
 }
 
-function SampleCard({ sample, index, selected, onClick }) {
+function SampleCard({ sample, index, selected, onClick }: { sample: SampleListItem; index: number; selected: boolean; onClick: (i: number) => void }) {
   const isCorrect = sample.correct;
   return (
     <button onClick={() => onClick(index)} style={{
@@ -34,7 +64,7 @@ function SampleCard({ sample, index, selected, onClick }) {
       width: "100%", padding: "12px 16px", borderRadius: 12, border: "none",
       background: selected ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
       borderLeft: selected ? "3px solid #60a5fa" : "3px solid transparent",
-      cursor: "pointer", textAlign: "left", transition: "all 0.2s",
+      cursor: "pointer", textAlign: "left" as const, transition: "all 0.2s",
       fontFamily: "'IBM Plex Mono', monospace",
     }}>
       <div style={{
@@ -51,8 +81,8 @@ function SampleCard({ sample, index, selected, onClick }) {
       </div>
       <div style={{
         fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
-        background: CLASS_COLORS[sample.predicted_age_group] + "20",
-        color: CLASS_COLORS[sample.predicted_age_group],
+        background: (CLASS_COLORS[sample.predicted_age_group] || "#999") + "20",
+        color: CLASS_COLORS[sample.predicted_age_group] || "#999",
       }}>
         {sample.predicted_age_group}
       </div>
@@ -61,15 +91,14 @@ function SampleCard({ sample, index, selected, onClick }) {
 }
 
 export default function BrainAgeEstimation() {
-  const [sampleList, setSampleList] = useState([]);
+  const [sampleList, setSampleList] = useState<SampleListItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [sampleDetail, setSampleDetail] = useState(null);
-  const [summary, setSummary] = useState(null);
+  const [sampleDetail, setSampleDetail] = useState<SampleDetail | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Load sample list and summary on mount
   useEffect(() => {
     async function load() {
       try {
@@ -82,17 +111,16 @@ export default function BrainAgeEstimation() {
         setSampleList(samplesData);
         setSummary(summaryData);
         setLoading(false);
-        // Load first sample detail
         loadDetail(0);
       } catch (e) {
-        setError("Failed to connect to API: " + e.message);
+        setError("Failed to connect to API: " + (e instanceof Error ? e.message : "Unknown error"));
         setLoading(false);
       }
     }
     load();
   }, []);
 
-  async function loadDetail(index) {
+  async function loadDetail(index: number) {
     setDetailLoading(true);
     setSelectedIndex(index);
     try {
@@ -120,7 +148,7 @@ export default function BrainAgeEstimation() {
 
   if (error) {
     return (
-      <div style={{ minHeight: "100vh", background: "#080810", display: "flex", alignItems: "center", justifyContent: "center", color: "#f87171", fontFamily: "'IBM Plex Mono', monospace", padding: 24, textAlign: "center" }}>
+      <div style={{ minHeight: "100vh", background: "#080810", display: "flex", alignItems: "center", justifyContent: "center", color: "#f87171", fontFamily: "'IBM Plex Mono', monospace", padding: 24, textAlign: "center" as const }}>
         {error}
       </div>
     );
@@ -128,8 +156,8 @@ export default function BrainAgeEstimation() {
 
   return (
     <>
-      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet" />
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
@@ -138,18 +166,16 @@ export default function BrainAgeEstimation() {
 
       <div style={{ minHeight: "100vh", background: "#080810", color: "rgba(255,255,255,0.88)", fontFamily: "'IBM Plex Mono', monospace" }}>
 
-        {/* Subtle grain */}
         <div style={{ position: "fixed", inset: 0, zIndex: 0, opacity: 0.015, backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
         <div style={{ position: "relative", zIndex: 1, maxWidth: 1100, margin: "0 auto", padding: "40px 24px 80px" }}>
 
-          {/* Header */}
           <div style={{ marginBottom: 40 }}>
             <div style={{
               display: "inline-block", padding: "4px 12px", borderRadius: 6,
               background: "rgba(96,165,250,0.1)", border: "1px solid rgba(96,165,250,0.2)",
               fontSize: 10, fontWeight: 700, letterSpacing: "0.15em", color: "#60a5fa",
-              textTransform: "uppercase", marginBottom: 16,
+              textTransform: "uppercase" as const, marginBottom: 16,
             }}>
               DeepSets + ResMini
             </div>
@@ -163,9 +189,8 @@ export default function BrainAgeEstimation() {
               ResNet encoder and aggregated via DeepSets. Browse real brain scans from the OpenNeuro ds000228 dataset.
             </p>
 
-            {/* Stats row */}
             {summary && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 24 }}>
+              <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 24, marginTop: 24 }}>
                 {[
                   { label: "Test Accuracy", value: summary.test_accuracy.toFixed(1) + "%" },
                   { label: "Parameters", value: (summary.num_parameters / 1000).toFixed(0) + "K" },
@@ -174,15 +199,14 @@ export default function BrainAgeEstimation() {
                 ].map((stat) => (
                   <div key={stat.label}>
                     <div style={{ fontSize: 20, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>{stat.value}</div>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,0.25)", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>{stat.label}</div>
+                    <div style={{ fontSize: 10, color: "rgba(255,255,255,0.25)", letterSpacing: "0.1em", textTransform: "uppercase" as const, marginTop: 2 }}>{stat.label}</div>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Architecture badge row */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 32 }}>
+          <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 8, marginBottom: 32 }}>
             {["ResMini (10-layer ResNet)", "DeepSets", "Sum Pooling", "PyTorch", "3-View MRI", "OpenNeuro ds000228"].map((t) => (
               <span key={t} style={{
                 padding: "5px 12px", borderRadius: 20,
@@ -194,17 +218,15 @@ export default function BrainAgeEstimation() {
             ))}
           </div>
 
-          {/* Main content: sidebar + detail */}
-          <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap" as const }}>
 
-            {/* Sidebar — sample list */}
             <div style={{
               width: 260, flexShrink: 0,
               background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
               borderRadius: 16, overflow: "hidden",
             }}>
               <div style={{ padding: "16px 16px 12px", borderBottom: "1px solid rgba(255,255,255,0.06)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" as const }}>
                   MRI Scans ({sampleList.length})
                 </span>
                 <button onClick={handleRandom} style={{
@@ -215,30 +237,28 @@ export default function BrainAgeEstimation() {
                   Random
                 </button>
               </div>
-              <div style={{ maxHeight: 500, overflowY: "auto", padding: "8px 8px" }}>
+              <div style={{ maxHeight: 500, overflowY: "auto" as const, padding: "8px 8px" }}>
                 {sampleList.map((s, i) => (
                   <SampleCard key={i} sample={s} index={i} selected={i === selectedIndex} onClick={loadDetail} />
                 ))}
               </div>
             </div>
 
-            {/* Detail panel */}
             <div style={{ flex: 1, minWidth: 300 }}>
               {detailLoading ? (
-                <div style={{ padding: 40, textAlign: "center", color: "rgba(255,255,255,0.3)", animation: "pulse 1.5s ease-in-out infinite" }}>
+                <div style={{ padding: 40, textAlign: "center" as const, color: "rgba(255,255,255,0.3)", animation: "pulse 1.5s ease-in-out infinite" }}>
                   Loading scan...
                 </div>
               ) : sampleDetail ? (
                 <div style={{ animation: "fadeIn 0.4s ease" }}>
 
-                  {/* Subject header */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, flexWrap: "wrap" as const, gap: 12 }}>
                     <div>
                       <h2 style={{ fontSize: 20, fontWeight: 700, fontFamily: "'Instrument Serif', serif" }}>
                         {sampleDetail.subject_id}
                       </h2>
                       <div style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", marginTop: 4 }}>
-                        True age group: <span style={{ color: CLASS_COLORS[sampleDetail.true_age_group], fontWeight: 600 }}>{sampleDetail.true_age_group}</span>
+                        True age group: <span style={{ color: CLASS_COLORS[sampleDetail.true_age_group] || "#999", fontWeight: 600 }}>{sampleDetail.true_age_group}</span>
                       </div>
                     </div>
                     <div style={{
@@ -246,23 +266,22 @@ export default function BrainAgeEstimation() {
                       background: sampleDetail.correct ? "rgba(52,211,153,0.1)" : "rgba(248,113,113,0.1)",
                       border: "1px solid " + (sampleDetail.correct ? "rgba(52,211,153,0.3)" : "rgba(248,113,113,0.3)"),
                     }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>Predicted</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" as const }}>Predicted</div>
                       <div style={{ fontSize: 16, fontWeight: 700, color: sampleDetail.correct ? "#34d399" : "#f87171", marginTop: 2 }}>
                         {sampleDetail.predicted_age_group} {sampleDetail.correct ? "✓" : "✗"}
                       </div>
                     </div>
                   </div>
 
-                  {/* MRI slices */}
-                  <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
-                    {["axial", "coronal", "sagittal"].map((view) => (
+                  <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap" as const }}>
+                    {(["axial", "coronal", "sagittal"] as const).map((view) => (
                       <div key={view} style={{
                         flex: "1 1 160px",
                         background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
                         borderRadius: 12, overflow: "hidden",
                       }}>
                         <div style={{ padding: "8px 12px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" as const }}>
                             {VIEW_LABELS[view]}
                           </span>
                         </div>
@@ -270,42 +289,40 @@ export default function BrainAgeEstimation() {
                           <img
                             src={"data:image/png;base64," + sampleDetail.slices[view]}
                             alt={view + " slice"}
-                            style={{ width: "100%", height: "auto", display: "block", imageRendering: "auto" }}
+                            style={{ width: "100%", height: "auto", display: "block" }}
                           />
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Confidence scores */}
                   <div style={{
                     background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
                     borderRadius: 12, padding: "16px 20px",
                   }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase", marginBottom: 14 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" as const, marginBottom: 14 }}>
                       Model Confidence
                     </div>
-                    {sampleDetail.confidence_labels.map((label, i) => (
+                    {sampleDetail.confidence_labels.map((label: string, i: number) => (
                       <ConfidenceBar
                         key={label}
                         label={label}
                         value={sampleDetail.confidence[i]}
-                        color={CLASS_COLORS[label]}
+                        color={CLASS_COLORS[label] || "#999"}
                       />
                     ))}
                   </div>
 
-                  {/* Pipeline explanation */}
                   <div style={{
                     marginTop: 16,
                     background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
                     borderRadius: 12, padding: "16px 20px",
                   }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase", marginBottom: 10 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" as const, marginBottom: 10 }}>
                       How this prediction was made
                     </div>
                     <div style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", lineHeight: 1.8 }}>
-                      <div>1. Three orthogonal slices extracted from {sampleDetail.subject_id}'s T1-weighted MRI</div>
+                      <div>1. Three orthogonal slices extracted from {sampleDetail.subject_id}&apos;s T1-weighted MRI</div>
                       <div>2. Each slice passed through a shared ResMini encoder (10-layer ResNet) producing a 64-dim embedding</div>
                       <div>3. Three embeddings summed via DeepSets (permutation-invariant aggregation)</div>
                       <div>4. MLP classifier (64 → 32 → 3) outputs age group probabilities</div>
@@ -316,15 +333,14 @@ export default function BrainAgeEstimation() {
             </div>
           </div>
 
-          {/* Architecture section */}
           <div style={{
             marginTop: 48, padding: "28px 24px", borderRadius: 16,
             background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
           }}>
-            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.2)", textTransform: "uppercase", marginBottom: 16 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.2)", textTransform: "uppercase" as const, marginBottom: 16 }}>
               System Architecture
             </div>
-            <pre style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, lineHeight: 1.8, color: "rgba(255,255,255,0.3)", whiteSpace: "pre-wrap", overflowX: "auto" }}>{
+            <pre style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, lineHeight: 1.8, color: "rgba(255,255,255,0.3)", whiteSpace: "pre-wrap" as const, overflowX: "auto" as const }}>{
 `MRI Volume (.nii.gz)
     ├── Axial slice (Z middle)    ─┐
     ├── Coronal slice (Y middle)  ─┤── Shared ResMini Encoder (φ) ── 64-dim embeddings
@@ -342,8 +358,7 @@ export default function BrainAgeEstimation() {
             }</pre>
           </div>
 
-          {/* Footer */}
-          <div style={{ marginTop: 40, textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.12)" }}>
+          <div style={{ marginTop: 40, textAlign: "center" as const, fontSize: 11, color: "rgba(255,255,255,0.12)" }}>
             Dataset: OpenNeuro ds000228 · Model: DeepSets + ResMini · Built by MJ
           </div>
         </div>
